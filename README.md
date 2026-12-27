@@ -138,5 +138,5 @@ CircuiTikZ for the report and schematics.
 
 ## Author
 
-Wassim Kassem, M.S. Electrical Engineering, Columbia University.
+Wassim Kassem, M.S. Electrical Engineering.
 [github.com/wassimkassem](https://github.com/wassimkassem) · [linkedin.com/in/wassimkassem](https://linkedin.com/in/wassimkassem)
