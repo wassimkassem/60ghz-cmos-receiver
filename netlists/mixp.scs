@@ -1,0 +1,81 @@
+simulator lang=spectre
+global 0
+include "PDK_ROOT/refPDK/hspice/reference_models.inc"
+parameters vc=0.25 prf=-40 wbf=6.5u kb=1.28 rl=220 rq=270 rref=3.2k rbd=1.2k lpl=484.5n cpl=83.0p rpl=6405 lgl=235u lsh=240u lsl=81u ldl=304u lal=172u lol=410u
+subckt mline (a b)
+parameters len=100u
+CA (a 0) capacitor c=cpl*len/12
+L1 (a m1) inductor l=lpl*len/6
+R1 (m1 n1) resistor r=rpl*len/6
+C1 (n1 0) capacitor c=cpl*len/6
+L2 (n1 m2) inductor l=lpl*len/6
+R2 (m2 n2) resistor r=rpl*len/6
+C2 (n2 0) capacitor c=cpl*len/6
+L3 (n2 m3) inductor l=lpl*len/6
+R3 (m3 n3) resistor r=rpl*len/6
+C3 (n3 0) capacitor c=cpl*len/6
+L4 (n3 m4) inductor l=lpl*len/6
+R4 (m4 n4) resistor r=rpl*len/6
+C4 (n4 0) capacitor c=cpl*len/6
+L5 (n4 m5) inductor l=lpl*len/6
+R5 (m5 n5) resistor r=rpl*len/6
+C5 (n5 0) capacitor c=cpl*len/6
+L6 (n5 m6) inductor l=lpl*len/6
+R6 (m6 b) resistor r=rpl*len/6
+CB (b 0) capacitor c=cpl*len/12
+ends mline
+VDD (vdd 0) vsource dc=1.2
+// ================= mixer =================
+MB0 (nb nb 0 0) N w=1.6u l=100n
+RB0 (vdd nb) resistor r=1.3k
+RBG (nb rfg) resistor r=5k
+RGRF (rfg grf) resistor r=8.3
+MRF (s grf 0 0) N w=12u l=100n ad=2.4p as=2.4p pd=24.4u ps=24.4u
+XTLO1 (lop lopm) mline len=80u
+XTLO2 (lon lonm) mline len=80u
+RGS1 (lopm gs1) resistor r=12.5
+MS1 (bbp gs1 s 0) N w=8u l=100n ad=1.6p as=1.6p pd=16.4u ps=16.4u
+RGS2 (lonm gs2) resistor r=12.5
+MS2 (bbn gs2 s 0) N w=8u l=100n ad=1.6p as=1.6p pd=16.4u ps=16.4u
+RL1 (vdd bbp) resistor r=rl
+RL2 (vdd bbn) resistor r=rl
+XC1 (bbp 0) cmim_2t l=17u w=17u
+XC2 (bbn 0) cmim_2t l=17u w=17u
+MT0 (nt nt 0 0) N w=4u l=100n
+RT0 (vdd nt) resistor r=2k
+// baseband gain stage
+XTB1 (bbp bbpm) mline len=50u
+XTB2 (bbn bbnm) mline len=50u
+MT1 (t1 nt 0 0) N w=40u l=100n
+RG11 (bbpm g11) resistor r=8.3
+M11 (o1n g11 t1 0) N w=12u l=100n
+RG12 (bbnm g12) resistor r=8.3
+M12 (o1p g12 t1 0) N w=12u l=100n
+MP11 (o1n pc1 vdd vdd) P w=80u l=300n
+MP12 (o1p pc1 vdd vdd) P w=80u l=300n
+RC11 (o1n pc1) resistor r=1.6k
+RC12 (o1p pc1) resistor r=1.6k
+// output stage
+XTB3 (o1p o1pm) mline len=60u
+XTB4 (o1n o1nm) mline len=60u
+MT2 (t2 nt 0 0) N w=260u*kb l=100n
+RG21 (o1pm g21) resistor r=2.8
+M21 (don g21 t2 0) N w=46u l=100n
+RG22 (o1nm g22) resistor r=2.8
+M22 (dop g22 t2 0) N w=46u l=100n
+MP21 (don pc vdd vdd) P w=250u*kb l=250n
+MP22 (dop pc vdd vdd) P w=250u*kb l=250n
+RC1 (don pc) resistor r=5k
+RC2 (dop pc) resistor r=5k
+XTO1 (dop outp) mline len=100u
+XTO2 (don outn) mline len=100u
+POUT (outp outn) port r=100 num=2
+parameters alo=0.4225
+VLOP (lop 0) vsource dc=1.2 type=sine freq=60G ampl=alo
+VLON (lon 0) vsource dc=1.2 type=sine freq=60G ampl=alo sinephase=180
+CBT (prn rfg) capacitor c=1p
+PRF (prn 0) port r=50 num=1 type=sine freq=60.4G dbm=prf
+swp sweep param=prf values=[-45 -35 -30 -26 -23 -20 -18 -16 -14 -12 -10] {
+  tr tran stop=14n maxstep=0.5p
+}
+save prn rfg grf bbp bbn o1p o1n outp outn s VDD:p

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.raw/
+*.ahdlSimDB/
+final_results.tar.gz
+.DS_Store

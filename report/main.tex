@@ -1,0 +1,949 @@
+% 60-GHz direct-conversion receiver front-end in 90-nm CMOS: report.
+% Uses the IEEEtran class when it is installed; otherwise falls back to an IEEE-style two-column layout.
+\newif\ifieee
+\IfFileExists{IEEEtran.cls}{\ieeetrue}{\ieeefalse}
+\ifieee
+  \documentclass[journal]{IEEEtran}
+\else
+  \documentclass[10pt,twocolumn,letterpaper]{article}
+  \usepackage[top=0.75in,bottom=1.0in,left=0.625in,right=0.625in,columnsep=0.25in]{geometry}
+  \usepackage{titlesec}
+  \usepackage{caption}
+\fi
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\renewcommand{\ttdefault}{pcr}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{siunitx}
+\usepackage{cite}
+\usepackage{balance}
+\usepackage[american]{circuitikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\sisetup{detect-all,range-phrase={ to },range-units=single}
+\graphicspath{{../figures/}}
+
+\ifieee\else
+  % ---- IEEE-style headings, captions, title and abstract ----
+  \renewcommand\thesection{\Roman{section}}
+  \renewcommand\thesubsection{\Alph{subsection}}
+  \titleformat{\section}{\normalfont\normalsize\centering\scshape}{\thesection.}{0.5em}{}
+  \titleformat{\subsection}{\normalfont\normalsize\itshape}{\thesubsection.}{0.5em}{}
+  \titlespacing*{\section}{0pt}{1.6ex plus 0.6ex}{0.8ex}
+  \titlespacing*{\subsection}{0pt}{1.3ex plus 0.5ex}{0.6ex}
+  \renewcommand\thetable{\Roman{table}}
+  \captionsetup[figure]{font=footnotesize,labelsep=period,name=Fig.,justification=justified,singlelinecheck=false}
+  \captionsetup[table]{font=footnotesize,labelsep=newline,justification=centering,textfont=sc,labelfont=sc,name=TABLE}
+  \makeatletter
+  \renewcommand\maketitle{\twocolumn[\begin{center}\vspace*{-0.5em}%
+     {\fontsize{22}{26}\selectfont\@title\par}\vspace{1.1em}{\large\@author\par}\vspace{1.4em}\end{center}]}
+  \makeatother
+  \renewenvironment{abstract}{\small\bfseries\textit{Abstract}\,---\,\ignorespaces}{\par\vspace{0.6ex}}
+  \newenvironment{IEEEkeywords}{\small\bfseries\textit{Index Terms}\,---\,\ignorespaces}{\par\vspace{1.0ex}}
+  \setlength{\parindent}{1em}
+  \frenchspacing
+\fi
+\renewcommand{\topfraction}{0.95}\renewcommand{\bottomfraction}{0.9}\renewcommand{\textfraction}{0.04}
+\renewcommand{\floatpagefraction}{0.85}\renewcommand{\dbltopfraction}{0.95}\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{4}\setcounter{bottomnumber}{3}\setcounter{totalnumber}{6}\setcounter{dbltopnumber}{2}
+\newcommand{\um}{\si{\micro\meter}}
+\newcommand{\dBcHz}{\si{dBc\per\hertz}}
+\ctikzset{bipoles/length=0.85cm, tripoles/mos style/arrows}
+
+\begin{document}
+\title{A 60-GHz Direct-Conversion Receiver Front-End\\in 90-nm CMOS}
+\author{Wassim Kassem\\[0.4em]Department of Electrical Engineering, Columbia University}
+\maketitle
+
+\begin{abstract}
+This report presents the design of a 60-GHz direct-conversion receiver front-end in a 90-nm CMOS technology:
+a cascode low-noise amplifier, a single-balanced active mixer with a two-stage baseband amplifier driving a
+100-$\Omega$ differential load, and a cross-coupled voltage-controlled oscillator with an LO buffer. Every inductor
+is a shorted microstrip stub and every block-to-block interconnect is a microstrip line, modelled from a
+two-dimensional field solve of the given metal stack and included in all final simulations. At a 60.07-GHz LO the
+complete receiver has 31.2 dB of conversion gain, a 6.2-dB single-sideband noise figure (6.4 dB at the band
+edge), an input match better than $-15$ dB from 54.5 to 67.5 GHz, a 1.55-GHz IF bandwidth, and an input 1-dB
+compression point of $-28.7$ dBm. The oscillator tunes from 57.4 to 63.0 GHz (9.3\%) with the buffer attached
+and has $-92.7$ \dBcHz{} phase noise at 1-MHz offset. No junction exceeds 1.2 V, and the receiver draws 33.5 mA
+from 1.2 V (40.2 mW). All eight specifications are met.
+\end{abstract}
+\begin{IEEEkeywords}
+60 GHz, CMOS, direct conversion, low-noise amplifier, microstrip, millimeter wave, mixer, receiver, VCO.
+\end{IEEEkeywords}
+
+\section{Introduction}
+The target is the receiver chain of Fig.~\ref{fig:arch}: LNA, mixer with baseband gain, and an on-chip VCO with
+its buffer, operated from a single 1.2-V supply with ground and the VCO control voltage as the only other DC
+inputs. Table~\ref{tab:spec} lists the specifications and the simulated performance of the final
+design. Section~II characterizes the technology (device, transmission lines, varactor, capacitors). Section~III
+sets the gain, noise and linearity budget. Section~IV gives the circuit of each block with its hand analysis,
+Section~V compares block simulations with that analysis, Section~VI reports the full receiver, and Section~VII
+gives the floorplan whose interconnects are included in every simulation of Sections~V and~VI.
+
+\begin{figure}[!b]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >=Stealth, node distance=5mm,
+  blk/.style={draw, minimum height=7mm, minimum width=10mm, inner sep=2pt, align=center}]
+\node (in) {RF in};
+\node[blk, right=4mm of in] (lna) {LNA};
+\node[blk, right=of lna, minimum width=8mm] (mix) {$\times$};
+\node[blk, right=of mix] (g1) {Gain\\stage};
+\node[blk, right=of g1] (g2) {Output\\stage};
+\node[right=4mm of g2, align=center] (out) {IF out\\100 $\Omega$};
+\node[blk, below=7mm of mix] (buf) {LO buffer};
+\node[blk, below=5mm of buf] (vco) {VCO};
+\node[left=4mm of vco] (vc) {$V_{ctrl}$};
+\draw[->] (in) -- (lna); \draw[->] (lna) -- (mix); \draw[->] (mix) -- (g1); \draw[->] (g1) -- (g2); \draw[->] (g2) -- (out);
+\draw[->] (vco) -- (buf); \draw[->] (buf) -- (mix); \draw[->] (vc) -- (vco);
+\node[above=0.5mm of lna, font=\scriptsize] {15.3 dB};
+\node[above=0.5mm of mix, font=\scriptsize] {1.4 dB};
+\node[above=0.5mm of g1, font=\scriptsize] {12.8 dB};
+\node[above=0.5mm of g2, font=\scriptsize] {4.8 dB};
+\end{tikzpicture}
+\caption{Receiver architecture. The numbers are the simulated voltage gain of each stage in the complete receiver;
+they sum to 34.25 dB, which is 31.24 dB of power gain from the 50-$\Omega$ source to the 100-$\Omega$ load.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[!tb]
+\caption{Specifications and Simulated Performance of the Complete Receiver (LO = 60.07 GHz, $V_{ctrl}$ = 0.25 V)}
+\label{tab:spec}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Parameter & Specification & This design\\
+\midrule
+$S_{11}$ (50 $\Omega$) & $< -15$ dB & $-24.6$ dB at 60 GHz\\
+Conversion gain & $> 30$ dB & 31.2 dB\\
+SSB noise figure & $< 8$ dB in band & 6.2 dB (6.4 dB at band edge)\\
+$-3$-dB bandwidth & $> 1$ GHz & 1.55 GHz IF, 3.1 GHz RF\\
+Input $P_{1\mathrm{dB}}$ & $> -30$ dBm & $-28.7$ dBm\\
+VCO tuning, buffer attached & $> 7$\% & 57.4--63.0 GHz (9.3\%)\\
+Phase noise at 1 MHz & $< -90$ \dBcHz & $-92.7$ \dBcHz\\
+Max.\ $V_{GS}$, $V_{GD}$ & $\le 1.2$ V & 1.12 V at input $P_{1\mathrm{dB}}$\\
+Supply & 1.2 V & 33.5 mA, 40.2 mW\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Technology Characterization}
+\subsection{Active Device}
+A 10-\um/100-nm NMOS was simulated in Spectre with the kit BSIM4 model at $V_{DS}=1$ V for $V_{GS}$ from 0.3 to
+1.0 V; Fig.~\ref{fig:device} shows the results against drain current density $J$. The transit frequency $f_T$
+(from $h_{21}$) peaks at 157 GHz and $g_m/W$ at 1.18 mS/\um, both near $J=0.37$--$0.43$ mA/\um.
+$C_{gs}/W$ is 0.84--0.88 fF/\um{} and $C_{gd}/W$ 0.26--0.28 fF/\um, so $C_{gd}/C_{gs}\approx 0.3$. The intrinsic
+gain $g_m/g_{ds}$ falls from 11.6 to 7.6 as the bias is raised.
+
+\emph{Gate resistance.} The model contains no gate resistance, and with none added Mason's gain is unphysical
+(about 50 dB at 60 GHz). An explicit series gate resistor $R_g = \SI{100}{\ohm\micro\meter}/W$ is therefore placed
+on every transistor that carries RF or LO signal; this is a design assumption that applies to the whole project.
+With $R_g=10~\Omega$ on the 10-\um{} device, $f_{max}$ peaks at 411 GHz. The result is sensitive to this choice:
+at $V_{GS}=0.7$ V, $f_{max}$ is 1833, 1297, 794, 580 and 410 GHz for $R_g$ = 0.5, 1, 2.67, 5 and 10 $\Omega$.
+
+\emph{Gain and noise at 60 GHz.} The device is conditionally stable ($K<1$) at every bias, so the available gain
+is the maximum stable gain, which peaks at 10.8 dB. $NF_{min}$ has a broad minimum of 0.45 dB at
+$J=0.11$--$0.15$ mA/\um. A noise analysis at $V_{GS}=0.7$ V gives an effective channel-noise factor
+$\gamma = S_{id}/4kTg_m = 0.24$, and no flicker contribution is visible down to 1 kHz.
+
+\emph{Consequences for the design.} (i) Every RF gain stage is a cascode, because of $K<1$ and the large
+$C_{gd}$. (ii) The LNA is biased at 0.17 mA/\um, near the $NF_{min}$ optimum, and the mixer transconductor at
+0.29 mA/\um, toward peak $g_m$. (iii) The model is optimistic on noise: $\gamma$ and $NF_{min}$ are lower than
+values usually measured at this node, and flicker noise is effectively absent, so noise-figure and phase-noise
+margins are kept and the close-in phase noise of Section~V is model-limited.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=6.85in]{fig_device.png}
+\caption{Characterization of a 10-\um/100-nm NMOS at $V_{DS}=1$ V with $R_g=10~\Omega$, against drain current
+density. (a) $f_T$ and $f_{max}$. (b) Transconductance per width. (c) Intrinsic gain. (d) Gate capacitances per
+width. (e) Maximum stable gain at 60 GHz. (f) Minimum noise figure at 60 GHz.}
+\label{fig:device}
+\end{figure*}
+
+\subsection{Transmission Lines}
+All inductors and interconnects are microstrip lines on the 4-\um{} top metal (M6) over a ground plane on M1
+(Fig.~\ref{fig:stack}), the usual choice for millimeter-wave CMOS \cite{doan}, which shields the lines from the 10-$\Omega\,$cm substrate. No
+full-wave line models were available, so the line parameters were obtained from a two-dimensional quasi-static field solve of the
+stack, written for this project (\texttt{tline\_solver.py}). The Laplace equation is solved by finite differences
+on a 0.25-\um{} grid with the strip at 1 V over the grounded plane. The capacitance $C'$ follows from the strip
+charge with the real dielectrics, and the inductance from the same geometry with the dielectrics removed,
+$L' = 1/(c^2 C'_{air})$. The conductor loss uses the surface-current distribution of that air-filled solution:
+\begin{equation}
+R' = R_{s,\mathrm{M6}}\frac{\oint \sigma^2\,dl}{Q^2} + R_{sh,\mathrm{M1}}\frac{\int \sigma_g^2\,dx}{Q^2},
+\end{equation}
+where $\sigma$ and $\sigma_g$ are the charge densities on the strip and on the ground plane and $Q$ is the strip
+charge. $R_{s,\mathrm{M6}}=\sqrt{\pi f\mu_0\rho}=81$ m$\Omega$/sq is the skin-effect surface resistance of M6 at
+60 GHz (skin depth 0.34 \um, far less than the 4-\um{} thickness) \cite{wheeler}, and
+$R_{sh,\mathrm{M1}}=89$ m$\Omega$/sq is the DC sheet resistance of M1, which is thinner than its own skin depth.
+Refining the grid from 0.5 to 0.25 \um{} changes $L'$, $C'$ and $R'$ by 1.2\%, 1.4\% and 1.5\%.
+
+Table~\ref{tab:tl} gives the results. A 6-\um{} width is used throughout: it has the highest impedance but one
+and so the shortest stubs and least capacitance, at a line $Q$ of 29. In Spectre each line is a six-section
+$RLC$ ladder (subcircuit \texttt{mline}, length as a parameter), which is valid in periodic steady-state
+analysis. The longest line is 410 \um, or 56$^\circ$ at 60 GHz, so each section is under 10$^\circ$. The series
+resistance is fixed at its 60-GHz value.
+
+A shorted stub of length $\ell$ presents $Z = Z_c\tanh\gamma\ell$; Table~\ref{tab:lines} lists the equivalent
+inductance and quality factor of each stub in the design, and every interconnect. Stub $Q$ is lower than line
+$Q$ and falls with length (28 at 81 \um, 18 at 410 \um) because of the standing wave.
+
+\begin{figure}[!tb]
+\centering
+\begin{tikzpicture}[x=0.36mm,y=1.25mm,font=\scriptsize]
+\fill[gray!25] (0,-6) rectangle (200,0); \node at (100,-3) {Si substrate, 10 $\Omega\,$cm};
+\fill[blue!6] (0,0) rectangle (200,20.87); \fill[green!12] (0,20.87) rectangle (200,21.6);
+\fill[orange!10] (0,21.6) rectangle (200,24.1);
+\fill[black!70] (0,1.56) rectangle (200,1.79);
+\fill[orange!75!black] (88,15.52) rectangle (112,19.52);
+\node[white] at (100,17.5) {M6};
+\node[anchor=west] at (2,3.6) {M1 ground plane (0.23 \um, 89 m$\Omega$/sq)};
+\node[anchor=west] at (2,9.5) {SiO$_2$, $\epsilon_r=4.1$};
+\node[anchor=west] at (2,22.85) {polyimide 2.5 \um, $\epsilon_r=3.4$ (nitride 0.45 \um{} below)};
+\draw[<->] (130,1.79) -- node[right]{$h=13.73$ \um} (130,15.52);
+\draw[<->] (88,13.9) -- node[below]{$W=6$ \um} (112,13.9);
+\draw[<->] (118,15.52) -- node[right]{4 \um} (118,19.52);
+\end{tikzpicture}
+\caption{Cross-section of the microstrip (vertical dimensions to scale; the strip width is drawn four times
+wider than scale).}
+\label{fig:stack}
+\end{figure}
+
+\begin{table}[!tb]
+\caption{Microstrip Parameters at 60 GHz From the Field Solve (M6 Over M1)}
+\label{tab:tl}
+\centering\footnotesize
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$W$ & $Z_0$ & $L'$ & $C'$ & $R'$ & $\alpha$ & $Q$ & $\lambda$\\
+(\um) & ($\Omega$) & (nH/m) & (pF/m) & (k$\Omega$/m) & (dB/mm) & & (mm)\\
+\midrule
+4 & 83.1 & 529 & 76.5 & 7.71 & 0.40 & 25.9 & 2.62\\
+\textbf{6} & \textbf{76.4} & \textbf{485} & \textbf{83.0} & \textbf{6.41} & \textbf{0.36} & \textbf{28.5} & \textbf{2.63}\\
+10 & 66.6 & 421 & 95.0 & 4.97 & 0.32 & 31.9 & 2.64\\
+16 & 56.4 & 357 & 112.1 & 3.86 & 0.30 & 34.8 & 2.64\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!tb]
+\caption{Lines in the Design ($W=6$ \um). All Are in the Final Netlist}
+\label{tab:lines}
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Instance & Function & $\ell$ (\um) & $L_{eq}$ (pH) & $Q$\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Shorted stubs (inductors)}}\\
+XLSH & input shunt stub, to ground & 240 & 131 & 25.3\\
+XLS & LNA source degeneration & 81 & 39.7 & 28.2\\
+XLD & LNA load, to $V_{DD}$ & 304 & 180 & 23.1\\
+XLA, XLB & VCO tank & 172 & 88.4 & 26.9\\
+XLO1, XLO2 & LO buffer load & 410 & 302 & 18.3\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Through lines (interconnect)}}\\
+XLG & pad to LNA gate (matching) & 235 & 114 & --\\
+XTM & LNA output to mixer gate & 60 & 29 & --\\
+XTV1, XTV2 & VCO to buffer & 40 & 19 & --\\
+XTLO1, XTLO2 & buffer to switches & 80 & 39 & --\\
+XTB1, XTB2 & mixer to gain stage & 50 & 24 & --\\
+XTB3, XTB4 & gain to output stage & 60 & 29 & --\\
+XTO1, XTO2 & output stage to pads & 100 & 48 & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Varactor}
+The varactor is a 40-\um/100-nm NMOS with source and drain tied to $V_{ctrl}$, gate on the tank and bulk grounded.
+Fig.~\ref{fig:var} shows its small-signal capacitance and $Q$ at 60 GHz, with the gate at the tank DC level of
+0.49 V. Over the control range used, 0 to 1.0 V, the capacitance falls from 46.5 to 28.0 fF, a ratio of 1.66.
+As the project requires, a series resistor (11.5 $\Omega$) sets $Q\approx5$ in the high-capacitance state
+(simulated 4.75); $Q$ rises to 8.1 at the low-capacitance end. The control range stops at 1.0 V to keep the
+varactor gate-to-channel voltage under the swing below 1.2 V.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.17in]{fig_varactor.png}
+\caption{MOS varactor (40 \um/100 nm, 11.5-$\Omega$ series resistor) at 60 GHz with the gate at 0.49 V:
+(a) capacitance and (b) quality factor against control voltage.}
+\label{fig:var}
+\end{figure}
+
+\subsection{Capacitors}
+Ideal capacitors are assigned a $Q$ of 10 at 60 GHz. The two RF coupling capacitors, $C_{IN}$
+(500 fF) and $C_{OUT}$ (100 fF), are in series with the signal, where a shunt resistor would short the DC block,
+so the loss is modelled as a series resistor $R = X_C/10$: 0.53 $\Omega$ and 2.65 $\Omega$. This reading of the
+rule is an assumption of this report. The kit MIM capacitor (\texttt{cmim\_2t}, 1.08 fF/\um$^2$) is used at
+baseband and bias nodes only: two 17$\times$17-\um{} capacitors (313 fF) that filter LO ripple at the mixer
+outputs, and a 150$\times$150-\um{} capacitor (23.2 pF) that filters the VCO tail bias. Its model is lossless;
+the series resistance that a $Q$ of 10 at 60 GHz would imply is 0.85 $\Omega$ and 0.011 $\Omega$, small against
+the 220-$\Omega$ and 3-M$\Omega$ resistors beside them (calculated, not simulated).
+
+\section{System Budget}
+\subsection{Gain and Noise}
+The output drives 100 $\Omega$ differentially from a 50-$\Omega$ source, so with $V_{inc}$ the incident
+(matched-source) amplitude the power gain is
+\begin{equation}
+G_P = \frac{|V_{out}|^2/(2\cdot100)}{|V_{inc}|^2/(2\cdot50)} = \frac{1}{2}\left|\frac{V_{out}}{V_{inc}}\right|^2 ,
+\label{eq:gp}
+\end{equation}
+that is, the voltage gain in dB less 3 dB. More than 30 dB therefore needs a voltage gain above 44.7.
+
+In a direct-conversion receiver the LNA noise of both sidebands folds onto the IF, so the single-sideband noise
+factor is
+\begin{equation}
+F_{SSB} \approx 2F_{LNA} + \frac{\overline{v_{n,mix}^2}}{A_{LNA}^2\,kTR_s},
+\label{eq:fssb}
+\end{equation}
+where $\overline{v_{n,mix}^2}$ is the mixer's own noise referred to its gate, $A_{LNA}=V_{gate}/V_{inc}$, and
+$kTR_s$ is the incident-wave noise of the source in one sideband. The first term alone is 3 dB above the LNA
+noise figure, so a 2-dB LNA already costs 5 dB and the mixer term must stay near 1.
+
+\subsection{Linearity and Where to Put the Gain}
+With $G$ the small-signal gain, the input and output compression points are tied by
+$IP_{1\mathrm{dB}} = OP_{1\mathrm{dB}} - G + 1$ dB. The margins on the gain and compression specifications then
+add up to a quantity fixed by the output stage alone:
+\begin{equation}
+(G-30) + (IP_{1\mathrm{dB}}+30) = OP_{1\mathrm{dB}} + 1 \quad\text{(dB, dBm)}.
+\label{eq:margin}
+\end{equation}
+Both specifications can be met only if $OP_{1\mathrm{dB}} > -1$ dBm, and the total margin available is whatever
+$OP_{1\mathrm{dB}}$ exceeds that by. For a given output level, every stage ahead of the output sees a smaller
+signal when more of the gain is placed after it, so $OP_{1\mathrm{dB}}$ is maximized by back-loading the gain.
+The limit is noise, through the second term of \eqref{eq:fssb}. The final split (Fig.~\ref{fig:arch}) puts 15.3
+dB in the LNA and 19.0 dB after it; Section~VI shows the simulated trade that led to it.
+
+\section{Circuit Design and Analysis}
+Table~\ref{tab:comp} lists every transistor, resistor and capacitor of the receiver with its value and bias
+current; the lines are in Table~\ref{tab:lines}. Instance names are those of the netlist \texttt{rx\_final3.scs}.
+
+\begin{table*}[!t]
+\caption{Complete Component List of the Receiver (Final Netlist). Lengths Are 100 nm Unless Given}
+\label{tab:comp}
+\centering\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Block & Transistor & $W/L$ (\um) & $I_D$ (mA)\\
+\midrule
+LNA & M1, M2 (cascode) & 24 & 4.11\\
+ & MBL (bias mirror) & 2.4 & 0.33\\
+Mixer & MRF (transconductor) & 12 & 3.45\\
+ & MS1, MS2 (switches) & 8 & 1.73 each\\
+ & MB0 (bias mirror) & 1.6 & 0.40\\
+Gain stage & M11, M12 (pair) & 12 & 1.58 each\\
+ & MP11, MP12 (loads) & 80/0.3 & 1.58 each\\
+ & MT1 (tail) & 40 & 3.16\\
+Output stage & M21, M22 (pair) & 46 & 8.91 each\\
+ & MP21, MP22 (loads) & 320/0.25 & 8.91 each\\
+ & MT2 (tail, in triode) & 333 & 17.83\\
+Baseband bias & MT0 (reference) & 4 & 0.36\\
+VCO & MX1, MX2 (cross pair) & 12 & 1.15 each\\
+ & MP1 (tail) & 60 & 2.29\\
+ & MP0 (bias mirror) & 6 & 0.22\\
+ & MV1, MV2 (varactors) & 40 & --\\
+LO buffer & MBF1, MBF2 (input) & 6.5 & 0.68 each\\
+ & MCF1, MCF2 (cascode) & 6.5 & 0.68 each\\
+\midrule
+\multicolumn{3}{@{}l}{Total supply current} & 33.51\\
+\bottomrule
+\end{tabular}\hspace{6mm}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Block & Element & Value\\
+\midrule
+LNA & CIN (with RCIN in series) & 500 fF (0.53 $\Omega$)\\
+ & COUT (with RCOUT in series) & 100 fF (2.65 $\Omega$)\\
+ & RQ (load de-$Q$) & 270 $\Omega$\\
+ & RBBL, RB1 (bias) & 1.94 k$\Omega$, 5 k$\Omega$\\
+ & RG1, RG2 (gate resistance) & 4.17 $\Omega$\\
+Mixer & RL1, RL2 (loads) & 220 $\Omega$\\
+ & XC1, XC2 (MIM, 17$\times$17 \um) & 313 fF\\
+ & RB0, RBG (bias) & 1.3 k$\Omega$, 5 k$\Omega$\\
+ & RGRF; RGS1, RGS2 (gate resistance) & 8.3 $\Omega$; 12.5 $\Omega$\\
+Gain stage & RC11, RC12 & 1.6 k$\Omega$\\
+ & RG11, RG12 (gate resistance) & 8.3 $\Omega$\\
+Output stage & RC1, RC2 & 5 k$\Omega$\\
+ & RG21, RG22 (gate resistance) & 2.8 $\Omega$\\
+Baseband bias & RT0 & 2 k$\Omega$\\
+VCO & RREF (bias) & 3.2 k$\Omega$\\
+ & RF, XCF (MIM, 150$\times$150 \um) & 3 M$\Omega$, 23.2 pF\\
+ & RV1, RV2 (varactor series) & 11.5 $\Omega$\\
+ & RGX1, RGX2 (gate resistance) & 8.3 $\Omega$\\
+LO buffer & RBD1, RBD2 (damping, to $V_{DD}$) & 600 $\Omega$\\
+ & RGB1,2; RGC1,2 (gate resistance) & 15.4 $\Omega$\\
+\bottomrule
+\end{tabular}
+\end{table*}
+\subsection{Low-Noise Amplifier}
+The LNA (Fig.~\ref{fig:lnasch}) is an inductively degenerated cascode \cite{shaeffer}. $M_1$ and $M_2$ are
+24 \um{} wide and carry 4.11 mA (0.17 mA/\um); a 2.4-\um{} diode-connected mirror device with a 1.94-k$\Omega$
+resistor sets the bias through 5 k$\Omega$.
+
+\emph{Input match.} Looking into the gate, the degenerated device is a series $RC$:
+\begin{equation}
+Z_{g} \approx R_g + \frac{g_mL_s}{C_{in}} + j\left(\omega L_s - \frac{1}{\omega C_{in}}\right).
+\end{equation}
+At the operating point $g_m=25.2$ mS, $C_{gs}=20.4$ fF and $C_{gg}=28.3$ fF. With the 81-\um{} source stub
+($L_s=39.7$ pH) the real part $g_mL_s/C_{in}$ is between 35 and 49 $\Omega$ for $C_{in}$ between $C_{gg}$ and
+$C_{gs}$, plus 4.7 $\Omega$ of gate and stub resistance. De-embedding the gate line from six simulated $S_{11}$
+runs gives $Z_g = 44.2 - j73.5~\Omega$ at 60 GHz, the same to 0.4 $\Omega$ in all six, which corresponds to
+$C_{in}=29.9$ fF.
+
+A series inductor alone would resonate this reactance, but a real series line cannot: its shunt capacitance
+transforms the load along a constant-reflection circle of the 76-$\Omega$ line, and where the input becomes real
+it is 24 $\Omega$, giving $S_{11}\approx-9$ dB for any length. The match therefore uses two elements. A 235-\um{}
+series line brings the input to $24 - j25~\Omega$, and a shorted shunt stub at the pad (240 \um, 131 pH,
+$+j49~\Omega$, in parallel) raises it to 50 $\Omega$. The stub also gives the pad a DC path to
+ground for ESD. The predicted match is better than $-40$ dB at 60 GHz.
+
+\emph{Gain.} A lossless match delivers the available power to $\mathrm{Re}\{Z_g\}$, so the drain current per
+unit incident voltage is
+\begin{equation}
+G_m = \frac{I_d}{V_{inc}} = \frac{g_m}{\omega C_{in}}\frac{1}{\sqrt{R_s\,\mathrm{Re}\{Z_g\}}} = 47.4~\mathrm{mS}.
+\end{equation}
+The load is the 304-\um{} stub (180 pH) resonating the node capacitance, in parallel with the de-$Q$ resistor
+$R_Q$. Sweeping $R_Q$ in simulation shows that the tank without $R_Q$ presents 428 $\Omega$; with
+$R_Q=270~\Omega$ the load is $R_L=166~\Omega$. Three factors reduce the ideal $G_mR_L=7.85$: 0.955 for the 0.4-dB
+loss of the matching lines, 0.93 for the current lost in the 27.8 fF at the cascode node against
+$g_{m2}=26.2$ mS, and 0.84 for the division between $C_{OUT}$ and the 19.3 fF of the interconnect and mixer
+gate. The predicted voltage gain is 5.83 (15.3 dB). $R_Q$ is the gain control of the receiver: it was lowered
+from 800 to 270 $\Omega$ to move gain out of the LNA (Section~III-B), which also flattens the response.
+
+\emph{Noise.} Referred to the source, the main contributions to $F-1$ are the gate resistance,
+$R_g/R_s=0.083$; the series gate line, 0.030; the shunt stub, $R_s/R_{p}=0.040$; the input capacitor, 0.011; the
+channel noise, $\gamma g_mR_s(\omega/\omega_T)^2=0.054$ with $\gamma=0.24$ and $f_T=142$ GHz; and the load,
+$4/(R_LG_m^2R_s)=0.215$. The load term is the largest because the LNA gain was deliberately lowered. The total
+is $F=1.43$, or 1.6 dB.
+
+\begin{figure}[!tb]
+\centering
+\begin{circuitikz}[scale=0.76, transform shape, font=\small]
+\draw (0,0) node[left]{RF in} to[short,o-*] (0.7,0) to[C,l=$C_{IN}$] (2.2,0) to[short,-*] (2.5,0)
+      to[TL,l=235 \um] (4.3,0) to[R,l=$R_g$] (5.6,0) node[nmos,anchor=G](m1){};
+\draw (0.7,0) to[TL,l_=240 \um] (0.7,-1.9) node[ground]{};
+\draw (2.5,0) to[R,l_=5 k$\Omega$] (2.5,-1.6) coordinate(nbl) -- (3.5,-1.6) coordinate(dbl);
+\node[nmos,anchor=D] (mbl) at (dbl) {};
+\draw (mbl.S) node[ground]{} (mbl.G) -- (mbl.G |- nbl) node[circ]{};
+\draw (dbl) to[R,l=1.94 k$\Omega$,*-] (5.3,-1.6) node[right]{$V_{DD}$};
+\node[right,font=\scriptsize] at ($(mbl.D)+(0.1,-0.75)$) {$M_{BL}$};
+\draw (m1.S) to[TL,l=81 \um] ++(0,-1.5) node[ground]{};
+\draw (m1.D) -- ++(0,0.25) node[nmos,anchor=S](m2){};
+\draw (m2.G) to[R,l_=$R_g$] ++(-1.4,0) node[left]{$V_{DD}$};
+\draw (m2.D) -- ++(0,0.3) coordinate(lno);
+\draw (lno) to[TL,l=304 \um] ++(0,1.7) node[vdd]{};
+\draw (lno) to[short,*-] ++(1.3,0) coordinate(rq) to[R,l_=$R_Q$] ++(0,1.7) node[vdd]{};
+\draw (rq) to[short,*-] ++(0.9,0) to[C,l=$C_{OUT}$,-o] ++(1.4,0) node[right,align=left]{to\\mixer};
+\node[right] at ($(m1.D)+(0.1,-0.3)$) {$M_1$};
+\node[right] at ($(m2.D)+(0.1,-0.3)$) {$M_2$};
+\end{circuitikz}
+\caption{LNA. $M_1$, $M_2$: 24 \um/100 nm, 4.11 mA. $C_{IN}=500$ fF, $C_{OUT}=100$ fF, $R_Q=270~\Omega$,
+$R_g=4.17~\Omega$ (assumed gate resistance). $M_{BL}$: 2.4 \um/100 nm, 0.33 mA. Line lengths are for $W=6$ \um{}
+microstrip.}
+\label{fig:lnasch}
+\end{figure}
+
+\subsection{Mixer and Baseband Amplifier}
+The mixer (Fig.~\ref{fig:mixsch}) is a single-balanced active mixer \cite{razavi}. The transconductor $M_{RF}$ (12 \um, 3.45
+mA, $g_m=13.4$ mS) is driven from the LNA through $C_{OUT}$; the 8-\um{} switches are DC-coupled to the buffer,
+whose outputs rest at $V_{DD}$, and the loads are 220-$\Omega$ resistors with 313-fF MIM capacitors that remove
+the LO ripple. For ideal switching the voltage conversion gain is
+\begin{equation}
+A_{core} = \frac{2}{\pi}g_{m,RF}R_L = 1.87 .
+\end{equation}
+Two effects lower it. At 60 GHz part of the RF current is lost in the capacitance at the common source of the
+switches, 17.6 fF against the 8.5-mS conductance of the on switch, a factor of 0.79, giving 1.47. The remainder
+is the finite switching time of a sinusoidal LO of about 0.45 V amplitude on switches with a 0.16-V overdrive.
+
+The baseband amplifier is the two differential stages of Fig.~\ref{fig:mixsch}(b) and (c), with PMOS loads whose
+gates are fed from the outputs through resistors $R_C$. For differential signals the PMOS gates are a virtual
+ground, so the stage gain is
+\begin{equation}
+A = \frac{g_{m,n}}{g_{ds,n}+g_{ds,p}+1/R_C+1/R_{load}},
+\end{equation}
+while for the common mode each PMOS is diode-connected, which sets the output level without a separate
+common-mode loop. The first stage ($g_m=11.7$ mS, 372 $\Omega$) has a gain of 4.36. The second drives the
+100-$\Omega$ load ($g_m=51.7$ mS, 33.7 $\Omega$ including 50 $\Omega$ per side) with a gain of 1.74; its tail
+device is in triode, so it acts as a pseudo-differential pair biased by the first stage's output level.
+
+The IF bandwidth is set by the mixer output node (220 $\Omega$ with 352 fF, including Miller capacitance: 2.05
+GHz) and the first-stage output (372 $\Omega$ with 115 fF: 3.7 GHz), for a combined $-3$-dB frequency of about
+1.8 GHz.
+
+\newcommand{\bbstage}[7]{%
+\draw (0,-0.3) node[nmos](mt){} (mt.S) node[ground]{} (mt.G) node[left]{$V_B$};
+\draw (mt.D) -- ++(0,0.2) coordinate(t) -- ++(-1.1,0) coordinate(tl) (t) -- ++(1.1,0) coordinate(tr);
+\draw (tl) ++(0,0.77) node[nmos](ma){} (tl) -- (ma.S);
+\draw (tr) ++(0,0.77) node[nmos,xscale=-1](mb){} (tr) -- (mb.S);
+\draw (ma.G) node[left]{#5} (mb.G) node[right]{#6};
+\draw (ma.D) -- ++(0,0.5) coordinate(oa) (mb.D) -- ++(0,0.5) coordinate(ob);
+\draw (oa) ++(0,0.9) node[pmos,xscale=-1](pa){} (oa) -- (pa.D) (pa.S) node[vdd]{};
+\draw (ob) ++(0,0.9) node[pmos](pb){} (ob) -- (pb.D) (pb.S) node[vdd]{};
+\draw (pa.G) -- (pb.G);
+\draw (oa) to[R,l_=#4,*-*] ($(oa)!0.5!(ob)$) to[R,l_=#4,-*] (ob);
+\draw ($(oa)!0.5!(ob)$) -- ($(pa.G)!0.5!(pb.G)$);
+\draw (oa) -- ++(-0.45,0) node[left]{#7$-$};
+\draw (ob) -- ++(0.45,0) node[right]{#7$+$};
+\node[font=\scriptsize] at ($(t)+(0,0.95)$) {#1};
+\node[right,font=\scriptsize] at ($(mt.D)+(0.15,-0.5)$) {#2};
+\node[font=\scriptsize] at ($(pa.G)!0.5!(pb.G)+(0,0.3)$) {#3};
+}
+\begin{figure*}[!t]
+\centering
+\begin{circuitikz}[scale=0.70, transform shape, font=\small]
+% (a) mixer core with bias
+\draw (0,0) node[nmos](mrf){} (mrf.S) node[ground]{};
+\draw (mrf.G) -- ++(-0.5,0) coordinate(g) to[short,*-o] ++(-0.9,0) node[left,align=right]{from\\LNA};
+\draw (g) to[R,l_=5 k$\Omega$] ++(0,-1.6) coordinate(nb) -- ++(-1.1,0) coordinate(db);
+\node[nmos,xscale=-1,anchor=D] (mb0) at (db) {};
+\draw (mb0.S) node[ground]{} (mb0.G) -- (mb0.G |- nb) node[circ]{};
+\draw (db) to[R,l_=1.3 k$\Omega$,*-] ++(-1.6,0) node[left]{$V_{DD}$};
+\node[left,font=\scriptsize] at ($(mb0.D)+(-0.1,-0.75)$) {$M_{B0}$};
+\draw (mrf.D) -- ++(0,0.3) coordinate(s);
+\draw (s) -- ++(-0.9,0) coordinate(sl) (s) -- ++(0.9,0) coordinate(sr);
+\draw (sl) ++(0,0.77) node[nmos](ms1){} (sl) -- (ms1.S);
+\draw (sr) ++(0,0.77) node[nmos,xscale=-1](ms2){} (sr) -- (ms2.S);
+\draw (ms1.G) node[left]{\scriptsize LO$+$} (ms2.G) node[right]{\scriptsize LO$-$};
+\draw (ms1.D) to[R,l=$R_L$,*-] ++(0,1.9) node[vdd]{};
+\draw (ms2.D) to[R,l_=$R_L$,*-] ++(0,1.9) node[vdd]{};
+\draw (ms1.D) -- ++(-2.2,0) coordinate(ifp) to[C,l_=$C_M$,*-] ++(0,-1.3) node[ground]{};
+\draw (ms2.D) -- ++(2.2,0) coordinate(ifn) to[C,l=$C_M$,*-] ++(0,-1.3) node[ground]{};
+\draw (ifp) -- ++(-0.4,0) node[left]{\scriptsize IF$+$} (ifn) -- ++(0.4,0) node[right]{\scriptsize IF$-$};
+\node[right] at ($(mrf.D)+(0.05,-0.35)$) {$M_{RF}$};
+\node at (0,-3.6) {(a)};
+% (b) gain stage
+\begin{scope}[xshift=8.6cm]
+\bbstage{12 \um}{40 \um}{80 \um/0.3 \um}{1.6 k$\Omega$}{\scriptsize IF$+$}{\scriptsize IF$-$}{\scriptsize $o_1$}
+\node at (0,-3.6) {(b)};
+\end{scope}
+% (c) output stage
+\begin{scope}[xshift=14.9cm]
+\bbstage{46 \um}{333 \um}{320 \um/0.25 \um}{5 k$\Omega$}{\scriptsize $o_1+$}{\scriptsize $o_1-$}{\scriptsize out}
+\node at (0,-3.6) {(c)};
+\end{scope}
+% (d) bias reference
+\begin{scope}[xshift=20.0cm]
+\node[nmos] (mt0) at (0,-0.3) {};
+\draw (mt0.S) node[ground]{} (mt0.D) -- ++(0,0.3) coordinate(vb) to[R,l_=2 k$\Omega$,*-] ++(0,1.8) node[vdd]{};
+\draw (mt0.G) -- ++(-0.2,0) |- (vb);
+\draw (vb) -- ++(0.7,0) node[right]{$V_B$};
+\node[right,font=\scriptsize] at ($(mt0.D)+(0.15,-0.5)$) {4 \um};
+\node at (0,-3.6) {(d)};
+\end{scope}
+\end{circuitikz}
+\caption{Mixer and baseband amplifier. (a) Mixer core: $M_{RF}$ 12 \um{} at 3.45 mA, switches 8 \um, $R_L=220~\Omega$,
+$C_M=313$ fF (MIM), bias device $M_{B0}$ 1.6 \um. (b) Gain stage, 3.16 mA. (c) Output stage, 17.8 mA, driving the
+100-$\Omega$ differential load. (d) Tail bias reference for (b) and (c), 0.36 mA. Devices are 100 nm long unless a
+length is given; widths are marked on the pair, the tail and the PMOS loads. Gate resistances are listed in
+Table~\ref{tab:comp}.}
+\label{fig:mixsch}
+\end{figure*}
+
+\subsection{Voltage-Controlled Oscillator}
+The VCO (Fig.~\ref{fig:vcosch}) is an NMOS cross-coupled pair (12 \um) with a PMOS tail source (60 \um, 2.29
+mA) at the common point of the two tank stubs. The tail bias is mirrored from a 6-\um{} device with a
+3.2-k$\Omega$ resistor and filtered by 3 M$\Omega$ and the 23-pF MIM capacitor, which removes the noise of the
+reference branch from the tail current \cite{hegazi}.
+
+\emph{Frequency and tuning.} Each 172-\um{} stub is 88.4 pH, so oscillation at 60.07 GHz needs 79.4 fF per side.
+The small-signal budget is 34.5 fF for the varactor at $V_{ctrl}=0.25$ V, 23.8 fF for the cross-coupled pair
+($C_{gs}+C_{db}+4C_{gd}$) and 10.9 fF for the buffer gate and its 40-\um{} line: 69.2 fF, which predicts 64.4
+GHz. With the fixed capacitance taken as $79.4-34.5=44.9$ fF, the varactor range of 46.5 to 28.0 fF predicts a
+tuning ratio of $\sqrt{91.4/72.9}=1.120$, or 11.3\%.
+
+\emph{Amplitude and start-up.} The tank $Q$ follows from the stub (26.9), the varactor branch (6.5, on 43\% of
+the capacitance) and the gate resistance of the pair (22.7, on 18\%): $Q=9.0$, so $R_p=Q\omega L=299~\Omega$ per
+side. The small-signal loop gain is $g_mR_p=2.9$. For a fully switched tail current the differential amplitude
+is $(4/\pi)I_{tail}R_p = 0.87$ V.
+
+\emph{Phase noise.} Leeson's expression \cite{leeson},
+\begin{equation}
+\mathcal{L}(\Delta f) = 10\log\left[\frac{2FkT}{P_{sig}}\left(\frac{f_0}{2Q\,\Delta f}\right)^2\right],
+\end{equation}
+with the simulated tank power $P_{sig}=0.44$ mW and $Q=9.0$ gives $-96.7$ \dBcHz{} at 1 MHz for $F=1$.
+
+\begin{figure*}[!t]
+\centering
+\begin{circuitikz}[scale=0.74, transform shape, font=\small]
+\coordinate (tap) at (0,4.7);
+\node[pmos,anchor=D] (mp) at (tap) {};
+\draw (mp.S) node[vdd]{} (mp.G) node[left]{$V_{BP}$};
+\node[right,font=\scriptsize] at ($(mp.D)+(0.15,0.75)$) {$M_{P1}$ 60 \um};
+\coordinate (a) at (-1.3,2.7); \coordinate (b) at (1.3,2.7);
+\draw (tap) -- (-1.3,4.7) to[TL,l_=172 \um] (a);
+\draw (tap) -- (1.3,4.7) to[TL,l=172 \um] (b);
+\draw (a) to[vC,*-*] (0,2.7) to[vC,-*] (b);
+\draw (0,2.7) -- (0,3.25) node[above]{\footnotesize $V_{ctrl}$};
+\node[nmos,xscale=-1,anchor=D] (ma) at (-1.3,1.5) {};
+\node[nmos,anchor=D] (mb) at (1.3,1.5) {};
+\draw (a) -- (ma.D) (b) -- (mb.D) (ma.S) node[ground]{} (mb.S) node[ground]{};
+\draw (ma.G) -- ++(0.1,0) -- (1.3,2.1) node[circ]{};
+\draw (mb.G) -- ++(-0.1,0) -- (-1.3,2.1) node[circ]{};
+\node[above left] at (a) {$a$}; \node[above right] at (b) {$b$};
+\node[font=\scriptsize] at (0,0.35) {12 \um{} each};
+% right buffer half (from b)
+\draw (b) -- (2.5,2.7) to[TL,l_=40 \um] (4.2,2.7) node[nmos,anchor=G](bf){};
+\draw (bf.S) node[ground]{};
+\draw (bf.D) node[nmos,anchor=S](cf){} (cf.G) node[left]{\footnotesize $V_{DD}$};
+\draw (cf.D) -- ++(0,0.2) coordinate(lo) to[TL,l=410 \um] ++(0,1.7) node[vdd]{};
+\draw (lo) to[short,*-] ++(1.2,0) coordinate(rb) to[R,l_=600 $\Omega$] ++(0,1.7) node[vdd]{};
+\draw (rb) to[short,*-o] ++(0.5,0) node[right]{LO$-$};
+% left buffer half (from a)
+\draw (a) -- (-2.5,2.7) to[TL,l=40 \um] (-4.2,2.7) node[nmos,xscale=-1,anchor=G](bfl){};
+\draw (bfl.S) node[ground]{};
+\draw (bfl.D) node[nmos,xscale=-1,anchor=S](cfl){} (cfl.G) node[right]{\footnotesize $V_{DD}$};
+\draw (cfl.D) -- ++(0,0.2) coordinate(lol) to[TL,l_=410 \um] ++(0,1.7) node[vdd]{};
+\draw (lol) to[short,*-] ++(-1.2,0) coordinate(rbl) to[R,l=600 $\Omega$] ++(0,1.7) node[vdd]{};
+\draw (rbl) to[short,*-o] ++(-0.5,0) node[left]{LO$+$};
+\node at (0,-0.7) {(a)};
+% (b) tail bias
+\begin{scope}[xshift=11.2cm]
+\node[pmos] (mp0) at (0,4.3) {};
+\draw (mp0.S) node[vdd]{} (mp0.D) -- ++(0,-0.3) coordinate(pg) to[R,l=3.2 k$\Omega$,*-] ++(0,-1.9) node[ground]{};
+\draw (mp0.G) -- ++(-0.2,0) |- (pg);
+\draw (pg) to[R,l=3 M$\Omega$] ++(2.3,0) coordinate(pgf) to[C,l_=23 pF,*-] ++(0,1.9) node[vdd]{};
+\draw (pgf) -- ++(0.6,0) node[right]{$V_{BP}$};
+\node[left,font=\scriptsize] at ($(mp0.G)+(-0.3,0.35)$) {6 \um};
+\node at (1.2,-0.7) {(b)};
+\end{scope}
+\end{circuitikz}
+\caption{(a) VCO and LO buffer. Cross pair 12 \um; PMOS tail 60 \um{} at 2.29 mA; varactors 40 \um{} with 11.5 $\Omega$
+in series; buffer devices 6.5 \um{} at 0.68 mA per side, each side loaded by a 410-\um{} stub and 600 $\Omega$ to
+$V_{DD}$. (b) Tail bias: 6-\um{} mirror device at 0.22 mA, filtered by 3 M$\Omega$ and the 23-pF MIM capacitor. All
+devices are 100 nm long. Gate resistances are listed in Table~\ref{tab:comp}.}
+\label{fig:vcosch}
+\end{figure*}
+
+\subsection{LO Buffer}
+Each side of the buffer is a 6.5-\um{} cascode, its gate DC-coupled to the tank (0.49 V) and its load a 410-\um{}
+stub (302 pH, 114 $\Omega$) to $V_{DD}$. The buffer isolates the tank from the mixer and sets the switch drive.
+
+\emph{Common-mode damping.} In an earlier iteration the load was damped with one resistor between the two outputs. The
+receiver gain then changed by 9 dB for a 30-\um{} change in stub length, with the bandwidth collapsing to 0.7 GHz at
+one length. The cause is that a resistor across the outputs damps only the differential mode. For the common
+mode the two stubs remain a tank of $Q\approx18$ tuned at the LO frequency; RF current from $M_{RF}$ couples onto
+it through the gate capacitance of both switches, and switches with a resonant gate and a capacitive source
+regenerate. Splitting the resistor into two 600-$\Omega$ halves, each from one output to $V_{DD}$, leaves the
+differential load unchanged and damps both modes to a loaded $Q$ of 4.1 ($R=466~\Omega$ per side). With that
+change the same stub sweep gave a smooth 2.3-dB variation over 40 \um{} that follows the LO swing. The low $Q$ also keeps the
+swing flat over the tuning range.
+
+\emph{Swing.} The small-signal gain $g_mR=2.5$ does not apply, because the 0.36-V input amplitude exceeds the
+overdrive. The output is set by the fundamental of the drain current, which for a device swinging between cutoff
+and roughly twice its bias is about $1.3\,I_{bias}$: $0.9~\mathrm{mA}\times466~\Omega = 0.42$ V per side.
+
+\section{Block-Level Results}
+All results in this section and the next are from Spectre with the final netlist, in which every inductor and
+interconnect is a line model. Block testbenches are cut from that netlist, so the devices and lines are
+identical to those in the receiver.
+
+\subsection{LNA}
+Fig.~\ref{fig:lna} shows the LNA loaded by the mixer input device. The voltage gain into the mixer gate is 6.12
+(15.7 dB) at 60 GHz, peaking at 59.75 GHz, and is 5.96 at 57.4 GHz and 5.78 at 63 GHz; the $-3$-dB band
+is 50.8 to 68.8 GHz. $S_{11}$ is $-21.1$ dB at 60 GHz. The noise figure is 2.0 dB, 0.05 dB above $NF_{min}$,
+and between 1.99 and 2.04 dB from 57 to 64 GHz. The gain compresses by 0.006 dB at $-30$ dBm and reaches 1 dB of compression at
+$-8.7$ dBm, 21 dB above the receiver requirement, so the LNA does not limit the linearity of the receiver.
+Fig.~\ref{fig:stab} shows the stability factor between 50-$\Omega$ ports from 1 to 110 GHz: $K\ge14$ and
+$|\Delta|\le0.94$, so the amplifier is unconditionally stable.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.32in]{fig_lna.png}
+\caption{LNA. (a) Voltage gain from the incident wave to the mixer gate, and $S_{11}$. (b) Noise figure and
+$NF_{min}$ (50-$\Omega$ ports). (c) Gain at 60 GHz against input power; the input 1-dB compression point is $-8.7$ dBm.}
+\label{fig:lna}
+\end{figure}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.3in]{fig_lna_stab.png}
+\caption{LNA stability factor from 1 to 110 GHz.}
+\label{fig:stab}
+\end{figure}
+
+\subsection{VCO and Buffer}
+Fig.~\ref{fig:vco} is from periodic steady-state analysis of the oscillator inside the complete receiver, so
+the buffer and its real load are attached. The frequency runs from 57.36 to 62.98 GHz for $V_{ctrl}$ from 0 to
+1.0 V, a 9.3\% range. Over that range the tank amplitude is 0.61 to 0.84 V (differential, peak), the buffer
+output 0.62 to 0.97 V, and the drive at the mixer switch gates 0.66 to 1.04 V, slightly more than at the buffer
+because of the 80-\um{} line into the gate capacitance. Phase noise at 60.07 GHz is $-92.7$ \dBcHz{} at 1 MHz
+and $-113.7$ \dBcHz{} at 10 MHz; over the tuning range the 1-MHz value is between $-92.5$ and $-95.1$ \dBcHz{}
+(Fig.~\ref{fig:tune}). Below about 300 kHz the slope steepens beyond 30 dB/decade, which in simulation is the noise of the
+3-M$\Omega$ bias-filter resistor modulating the tail current; with the model's flicker noise absent this region is not a
+prediction of real close-in phase noise.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.4in]{fig_vco.png}
+\caption{VCO with buffer, simulated in the complete receiver. (a) Tuning curve. (b) Differential amplitude at
+the tank, at the buffer output and at the mixer switch gates. (c) Phase noise at 60.07 GHz.}
+\label{fig:vco}
+\end{figure}
+
+\subsection{Mixer and Baseband}
+The mixer and baseband amplifier were simulated with an ideal 60-GHz LO of 0.42 V per side at the buffer-output
+node, the amplitude found in the receiver, and a 50-$\Omega$ port at the gate (Fig.~\ref{fig:mixer}). The
+voltage conversion gain from the mixer gate to the 100-$\Omega$ output is 7.68 (17.7 dB): 1.01 in the core, 4.38
+in the gain stage and 1.74 in the output stage. The $-3$-dB IF bandwidth is 1.63 GHz. The SSB noise figure is
+11.6 dB, an input-referred noise of 3.06 nV/$\sqrt{\mathrm{Hz}}$ at the gate. The gain compresses by 1 dB at
+77.6 mV on the gate, with $+1.3$ dBm at the output; at that point the output stage contributes 0.66 dB, the
+gain stage 0.22 dB and the core 0.13 dB. The block draws 25.2 mA.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.19in]{fig_mixer.png}
+\caption{Mixer with baseband amplifier, ideal LO. (a) Voltage conversion gain (gate to 100-$\Omega$ output) and
+SSB noise figure. (b) Gain compression of the chain and of each stage against the RF amplitude at the gate.}
+\label{fig:mixer}
+\end{figure}
+
+\subsection{Comparison With Analysis}
+Table~\ref{tab:cmp} sets the hand analysis of Section~IV beside simulation. The amplifier gains agree within
+5\%. The mixer core is 20\% below the estimate that includes only the source-node loss, consistent with
+incomplete switching. The oscillator runs 7\% lower than the small-signal capacitance budget predicts and tunes
+less: over a 0.7-V swing the varactor and device capacitances average to a larger value with a smaller range
+than their small-signal values. The simulated phase noise corresponds to an excess noise factor $F$ of 4.0 dB in
+Leeson's expression. The receiver noise figure from \eqref{eq:fssb}, using the simulated block values, is
+$F_{SSB}=2(1.583)+(2.84/2.63)^2=4.33$, or 6.4 dB.
+
+\begin{table}[!tb]
+\caption{Hand Analysis Against Simulation}
+\label{tab:cmp}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Quantity & Analysis & Simulation\\
+\midrule
+LNA $\mathrm{Re}\{Z_g\}$ & 40--54 $\Omega$ & 44.2 $\Omega$\\
+LNA voltage gain & 5.83 & 5.79 (RX), 6.12 (block)\\
+LNA noise figure & 1.6 dB & 2.0 dB\\
+LNA $S_{11}$ at 60 GHz & $< -40$ dB & $-21.1$ dB\\
+LNA input $P_{1\mathrm{dB}}$ & -- & $-8.7$ dBm\\
+Mixer core gain & 1.47 & 1.17 (RX), 1.01 (block)\\
+Gain-stage gain & 4.36 & 4.38\\
+Output-stage gain & 1.74 & 1.74\\
+IF bandwidth & 1.8 GHz & 1.63 GHz (block)\\
+VCO frequency, $V_{ctrl}=0.25$ V & 64.4 GHz & 60.07 GHz\\
+VCO tuning range & 11.3\% & 9.3\%\\
+VCO amplitude (diff.) & 0.87 V & 0.72 V\\
+Phase noise at 1 MHz & $-96.7$ ($F=1$) & $-92.7$ \dBcHz\\
+Buffer output per side & 0.42 V & 0.42 V\\
+Receiver SSB NF & 6.4 dB & 6.2 dB\\
+Receiver input $P_{1\mathrm{dB}}$ & $-27.5$ dBm & $-28.7$ dBm\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The predicted $S_{11}$ assumed the first LNA load; the final, shorter load stub and lower $R_Q$ shift the gate
+impedance slightly through $C_{gd}$ of the cascode, and the input lines were not retuned because the match
+remains 6 dB inside the specification. The receiver compression point predicted from the blocks is the mixer's
+77.6 mV divided by the LNA gain, $-27.5$ dBm; the receiver is 1.2 dB worse. The block testbench has an ideal LO of fixed
+amplitude, whereas in the receiver the switch drive comes from the buffer; the difference is not broken down
+further here.
+
+\section{Complete Receiver}
+\subsection{Small-Signal Performance}
+Fig.~\ref{fig:rxfreq} shows the receiver at $V_{ctrl}=0.25$ V, where the LO is 60.07 GHz. The input match is
+$-24.6$ dB at 60 GHz and below $-15$ dB from 54.5 to 67.5 GHz. The conversion gain \eqref{eq:gp} from
+periodic-AC analysis is 31.24 dB at 10-MHz IF and 30.9 dB at 500 MHz; the two sidebands differ by less than
+0.1 dB. The $-3$-dB IF bandwidth is 1.55 GHz, so the RF bandwidth is 3.1 GHz. The SSB noise figure from periodic
+noise analysis is 6.22 dB at low IF, 6.30 dB at 1 GHz and 6.39 dB at the band edge.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.31in]{fig_rx_freq.png}
+\caption{Complete receiver at LO = 60.07 GHz. (a) Input match. (b) Conversion gain against RF frequency (both
+sidebands). (c) SSB noise figure against IF.}
+\label{fig:rxfreq}
+\end{figure}
+
+\subsection{Compression}
+The compression point was found from transient simulations of the complete receiver, oscillator running, with
+a 60.3-GHz tone at eleven power levels (Fig.~\ref{fig:rxcomp}). The IF tone (397 MHz, seven cycles in the 18-ns
+window) is extracted by least-squares fit. The small-signal gain found this way, 31.02 dB, agrees with the
+periodic-AC result at the same IF, 31.00 dB. The gain is down 0.74 dB at $-30$ dBm and reaches 1 dB at
+$-28.7$ dBm, where the output is $+1.3$ dBm. In the 24-ns transient the oscillator runs at 59.90 GHz, 0.3\%
+below its periodic steady-state frequency at the same control voltage.
+
+Table~\ref{tab:trade} shows the trade described in Section~III-B, from simulations of the complete receiver.
+Moving gain from the LNA load to the mixer load raises the output compression point by 0.8 dB at the cost of
+0.6 dB of noise figure. The final point (last row) was interpolated between the two rows above it and then
+simulated in full.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.25in]{fig_rx_comp.png}
+\caption{Complete receiver compression at LO = 59.9 GHz (transient), 397-MHz IF. (a) Output power. (b) Conversion gain.}
+\label{fig:rxcomp}
+\end{figure}
+
+\begin{table}[!tb]
+\caption{Gain Distribution Against Linearity and Noise (Complete Receiver). In the First Five Rows the Compression Point Is Interpolated From Three Power Levels}
+\label{tab:trade}
+\centering\footnotesize
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$R_Q$ & $R_L$ & Gain & $IP_{1\mathrm{dB}}$ & $OP_{1\mathrm{dB}}$ & NF\\
+($\Omega$) & ($\Omega$) & (dB) & (dBm) & (dBm) & (dB)\\
+\midrule
+520 & 160 & 31.6 & $-30.1$ & $+0.4$ & 5.7\\
+640 & 175 & 33.2 & $-31.0$ & $+1.1$ & 5.4\\
+350 & 205 & 32.1 & $-29.8$ & $+1.1$ & 5.9\\
+300 & 220 & 31.8 & $-29.4$ & $+1.2$ & 6.1\\
+260 & 220 & 31.0 & $-28.6$ & $+1.2$ & 6.3\\
+\textbf{270} & \textbf{220} & \textbf{31.2} & $\mathbf{-28.7}$ & $\mathbf{+1.3}$ & \textbf{6.2}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Performance Across the Tuning Range}
+Fig.~\ref{fig:tune} shows gain, noise figure and phase noise at eleven control voltages. The noise figure is
+between 6.2 and 6.7 dB and the phase noise below $-92.5$ \dBcHz{} everywhere. The gain is above 30 dB for LO
+frequencies from 58.4 to 63.0 GHz, with a maximum of 31.25 dB at 60.6 GHz. At the lowest frequency, 57.4 GHz,
+it is 29.3 dB, because the LO swing there has fallen to 0.66 V. The specification is read here as applying at
+the 60-GHz operating point, with the tuning-range requirement on the oscillator.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.42in]{fig_rx_tuning.png}
+\caption{Complete receiver against LO frequency ($V_{ctrl}$ = 0 to 1.0 V in 0.1-V steps): (a) conversion gain
+at 10-MHz IF, (b) SSB noise figure, (c) phase noise at 1-MHz offset.}
+\label{fig:tune}
+\end{figure}
+
+\subsection{Noise and Power Breakdown}
+Fig.~\ref{fig:budget}(a) groups the output noise at 100-MHz IF by block. The source accounts for 47.8\%, which
+includes both sidebands; counting one sideband as signal gives $F_{SSB}=1/0.239=4.18$, the 6.2 dB of
+Fig.~\ref{fig:rxfreq}. The largest single contributors after the source are the LNA load resistor $R_Q$ (9.1\%),
+the two mixer load resistors (5.9\% each) and the LNA gate resistance (4.8\%). The oscillator and buffer
+contribute 1.9\%. Fig.~\ref{fig:budget}(b) gives the supply current of each block: of the 33.5 mA, 17.8 mA is
+the output stage that delivers $+1.3$ dBm into 100 $\Omega$.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.23in]{fig_budget.png}
+\caption{(a) Share of the output noise power at 100-MHz IF by block; the source bar is both sidebands. (b)
+Supply current by block.}
+\label{fig:budget}
+\end{figure}
+
+\subsection{Breakdown}
+Table~\ref{tab:stress} lists the largest gate-source or gate-drain voltage of each group of devices. The
+mixer switches are the most stressed, because their gates swing above $V_{DD}$ (Fig.~\ref{fig:lowave}): the gate
+reaches 1.65 V against a source near 0.6 V. The limit is respected at every control voltage and up to
+$-24$ dBm at the input.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=3.4in]{fig_lo_wave.png}
+\caption{Steady-state waveforms at the mixer switches over one LO period (60.07 GHz, no RF input).}
+\label{fig:lowave}
+\end{figure}
+
+\begin{table}[!tb]
+\caption{Worst-Case Junction Voltages (Limit 1.2 V)}
+\label{tab:stress}
+\centering\footnotesize
+\begin{tabular}{@{}lc@{}}
+\toprule
+Device and condition & Max.\ $V_{GS}$ or $V_{GD}$ (V)\\
+\midrule
+Mixer switch, no RF, $V_{ctrl}=0.25$ V & 1.05\\
+Mixer switch, no RF, worst $V_{ctrl}$ (0.5 V) & 1.08\\
+Mixer switch, $-30$ dBm input & 1.11\\
+Mixer switch, at input $P_{1\mathrm{dB}}$ & 1.12\\
+Mixer switch, $-24$ dBm input & 1.17\\
+VCO cross pair $|V_a-V_b|$, worst $V_{ctrl}$ (1.0 V) & 0.83\\
+Varactor gate to $V_{ctrl}$, worst case & 0.96\\
+LNA cascode $V_{DG}$, $-30$ dBm input & 0.06\\
+Buffer cascode $V_{DG}$, worst $V_{ctrl}$ & 0.48\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Floorplan}
+Fig.~\ref{fig:floor} is the floorplan, drawn to scale from the line lengths of Table~\ref{tab:lines}. The RF
+path runs left to right along one row: GSG pad, shunt stub and $C_{IN}$ at the pad, the 235-\um{} gate line, the
+LNA, the mixer and the two baseband stages, ending at the GSSG output pads. The LNA load stub runs straight up
+to the $V_{DD}$ rail and its source stub down to the ground plane. The oscillator sits directly below the mixer,
+so the LO path is vertical and short: 40 \um{} from the tank to the buffer and 80 \um{} from the buffer to the
+switches. The two tank stubs run down side by side to their common point, where the tail device and its filter
+capacitor connect. The buffer load stubs run outward and down to bypassed $V_{DD}$ islands. Parallel runs of different stubs
+are at least 90 \um{} apart, more than six times the 13.7-\um{} height of the line above its ground plane. The
+closest approach of two unrelated lines is 34 \um, between the end of the LNA source stub and a corner of a
+buffer stub.
+
+Every line in the figure is an instance in the final netlist (Table~\ref{tab:lines}) and was present in all
+simulations of Sections~V and~VI. Three things are not modelled: the pads, the $V_{DD}$ rail (an ideal source in
+simulation), and coupling between lines. The outline drawn, including pads, is 1.09 mm by 0.96 mm.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=5.5in]{fig_floorplan.png}
+\caption{Floorplan, to scale. Thick lines are 6-\um{} M6 microstrip over the M1 ground plane; every one is a
+line model in the final netlist, labelled with its instance name and length.}
+\label{fig:floor}
+\end{figure*}
+
+\section{Power and Design Features}
+The receiver draws 33.5 mA from 1.2 V, 40.2 mW. More than half is the output stage; it could be reduced only by
+relaxing the 100-$\Omega$ output drive, since \eqref{eq:margin} requires an output compression point above
+$-1$ dBm. The RF and LO circuits (LNA, mixer core, VCO, buffer) together take 12.2 mA.
+
+The features of the design that go beyond a textbook arrangement are:
+
+\emph{1) Common-mode-damped LO buffer load.} Splitting the damping resistor to $V_{DD}$ removed a regenerative
+common-mode resonance at the mixer switch gates that made gain and bandwidth depend sharply on a stub length
+(Section~IV-D).
+
+\emph{2) Gain placed by the compression identity.} Equation \eqref{eq:margin} fixes the total margin on gain and
+compression by the output compression point, which led to lowering the LNA gain deliberately and recovering it
+after the mixer (Table~\ref{tab:trade}).
+
+\emph{3) Two-element line input match.} A shunt shorted stub with a shorter series line replaces the usual
+series gate inductor, which a real line cannot realize at this impedance level, and gives the pad a DC return.
+
+\emph{4) Field-solved line model.} The inductors and interconnects use parameters solved for the actual metal
+stack, including ground-plane loss, and are simulated as ladders that work in periodic steady state.
+
+\emph{5) Self-biased baseband loads.} Resistor-fed PMOS loads set the common mode without a feedback loop and
+allow DC coupling from the mixer to the output.
+
+\section{Conclusion}
+A 60-GHz direct-conversion receiver front-end was designed in 90-nm CMOS with all inductors and interconnects
+realized and simulated as microstrip lines. The complete receiver meets every specification: 31.2-dB gain,
+6.2-dB SSB noise figure, $-24.6$-dB input match, 1.55-GHz IF bandwidth, $-28.7$-dBm input compression point,
+9.3\% tuning range and $-92.7$ \dBcHz{} phase noise at 1 MHz, with all junctions below 1.2 V and 40.2 mW from
+1.2 V. The smallest margins are 1.2 dB on gain and 1.3 dB on the compression point, which are tied to each other
+through the output stage.
+
+\ifieee\appendix[Assumptions and Simulation Setup]\else\section*{Appendix\\Assumptions and Simulation Setup}\fi
+\emph{Assumptions.} (i) A gate resistance of 100 $\Omega\,$\um/$W$ is added to every RF and LO transistor
+(Section~II-A). (ii) Series coupling capacitors carry their $Q$ of 10 as a series resistor; the kit MIM model is
+lossless and is used only at baseband and bias nodes (Section~II-D). (iii) The line model is quasi-static, from
+the field solve of Section~II-B rather than a full-wave simulator, with series resistance fixed at its 60-GHz
+value. (iv) The control voltage range is 0 to 1.0 V. (v) Pads, supply-rail impedance and line-to-line coupling
+are not modelled. (vi) All bulks are grounded; the temperature is 27\,$^\circ$C.
+
+\emph{Setup.} Spectre 23.1 was run from netlists. The receiver uses autonomous periodic steady state on the
+oscillator nodes (ten harmonics), periodic AC for conversion gain with the port's incident amplitude as
+reference, periodic noise for noise figure (output at the 100-$\Omega$ port, reference sideband 1) and for
+phase noise (output across the tank), and transient analysis for compression. The accompanying files are the final
+netlist \texttt{rx\_final3.scs}, the block and passive testbenches, the scripts that parse the results and
+produce every figure, the field solver, and the data tables.
+
+\begin{thebibliography}{9}
+\footnotesize
+\bibitem{doan} C. H. Doan, S. Emami, A. M. Niknejad, and R. W. Brodersen, ``Millimeter-wave CMOS design,''
+\emph{IEEE J. Solid-State Circuits}, vol. 40, no. 1, pp. 144--155, Jan. 2005.
+\bibitem{wheeler} H. A. Wheeler, ``Formulas for the skin effect,'' \emph{Proc. IRE}, vol. 30, no. 9,
+pp. 412--424, Sep. 1942.
+\bibitem{shaeffer} D. K. Shaeffer and T. H. Lee, ``A 1.5-V, 1.5-GHz CMOS low noise amplifier,'' \emph{IEEE J.
+Solid-State Circuits}, vol. 32, no. 5, pp. 745--759, May 1997.
+\bibitem{razavi} B. Razavi, \emph{RF Microelectronics}, 2nd ed. Upper Saddle River, NJ, USA: Prentice Hall, 2011.
+\bibitem{hegazi} E. Hegazi, H. Sj\"oland, and A. A. Abidi, ``A filtering technique to lower LC oscillator phase
+noise,'' \emph{IEEE J. Solid-State Circuits}, vol. 36, no. 12, pp. 1921--1930, Dec. 2001.
+\bibitem{leeson} D. B. Leeson, ``A simple model of feedback oscillator noise spectrum,'' \emph{Proc. IEEE},
+vol. 54, no. 2, pp. 329--330, Feb. 1966.
+\end{thebibliography}
+\end{document}

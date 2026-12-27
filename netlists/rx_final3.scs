@@ -1,0 +1,124 @@
+simulator lang=spectre
+global 0
+include "PDK_ROOT/refPDK/hspice/reference_models.inc"
+parameters vc=0.25 prf=-40 wbf=6.5u kb=1.28 rl=220 rq=270 rref=3.2k rbd=1.2k lpl=484.5n cpl=83.0p rpl=6405 lgl=235u lsh=240u lsl=81u ldl=304u lal=172u lol=410u
+subckt mline (a b)
+parameters len=100u
+CA (a 0) capacitor c=cpl*len/12
+L1 (a m1) inductor l=lpl*len/6
+R1 (m1 n1) resistor r=rpl*len/6
+C1 (n1 0) capacitor c=cpl*len/6
+L2 (n1 m2) inductor l=lpl*len/6
+R2 (m2 n2) resistor r=rpl*len/6
+C2 (n2 0) capacitor c=cpl*len/6
+L3 (n2 m3) inductor l=lpl*len/6
+R3 (m3 n3) resistor r=rpl*len/6
+C3 (n3 0) capacitor c=cpl*len/6
+L4 (n3 m4) inductor l=lpl*len/6
+R4 (m4 n4) resistor r=rpl*len/6
+C4 (n4 0) capacitor c=cpl*len/6
+L5 (n4 m5) inductor l=lpl*len/6
+R5 (m5 n5) resistor r=rpl*len/6
+C5 (n5 0) capacitor c=cpl*len/6
+L6 (n5 m6) inductor l=lpl*len/6
+R6 (m6 b) resistor r=rpl*len/6
+CB (b 0) capacitor c=cpl*len/12
+ends mline
+VDD (vdd 0) vsource dc=1.2
+VC (vctrl 0) vsource dc=vc
+// ================= LNA =================
+PIN (in 0) port r=50 num=1 type=dc pacmag=1
+XLSH (in 0) mline len=lsh
+CIN (in c1) capacitor c=500f
+RCIN (c1 n1) resistor r=0.53
+MBL (nbl nbl 0 0) N w=2.4u l=100n
+RBBL (vdd nbl) resistor r=1.94k
+RB1 (nbl n1) resistor r=5k
+XLG (n1 g1) mline len=lgl
+RG1 (g1 gi1) resistor r=4.17
+M1 (d1 gi1 s1 0) N w=24u l=100n ad=4.8p as=4.8p pd=48.4u ps=48.4u
+XLS (s1 0) mline len=lsl
+RG2 (vdd gi2) resistor r=4.17
+M2 (lno gi2 d1 0) N w=24u l=100n ad=4.8p as=4.8p pd=48.4u ps=48.4u
+XLD (vdd lno) mline len=ldl
+RQ (vdd lno) resistor r=rq
+COUT (lno c2) capacitor c=100f
+RCOUT (c2 c2m) resistor r=2.65
+XTM (c2m rfg) mline len=60u
+// ================= mixer =================
+MB0 (nb nb 0 0) N w=1.6u l=100n
+RB0 (vdd nb) resistor r=1.3k
+RBG (nb rfg) resistor r=5k
+RGRF (rfg grf) resistor r=8.3
+MRF (s grf 0 0) N w=12u l=100n ad=2.4p as=2.4p pd=24.4u ps=24.4u
+XTLO1 (lop lopm) mline len=80u
+XTLO2 (lon lonm) mline len=80u
+RGS1 (lopm gs1) resistor r=12.5
+MS1 (bbp gs1 s 0) N w=8u l=100n ad=1.6p as=1.6p pd=16.4u ps=16.4u
+RGS2 (lonm gs2) resistor r=12.5
+MS2 (bbn gs2 s 0) N w=8u l=100n ad=1.6p as=1.6p pd=16.4u ps=16.4u
+RL1 (vdd bbp) resistor r=rl
+RL2 (vdd bbn) resistor r=rl
+XC1 (bbp 0) cmim_2t l=17u w=17u
+XC2 (bbn 0) cmim_2t l=17u w=17u
+MT0 (nt nt 0 0) N w=4u l=100n
+RT0 (vdd nt) resistor r=2k
+// baseband gain stage
+XTB1 (bbp bbpm) mline len=50u
+XTB2 (bbn bbnm) mline len=50u
+MT1 (t1 nt 0 0) N w=40u l=100n
+RG11 (bbpm g11) resistor r=8.3
+M11 (o1n g11 t1 0) N w=12u l=100n
+RG12 (bbnm g12) resistor r=8.3
+M12 (o1p g12 t1 0) N w=12u l=100n
+MP11 (o1n pc1 vdd vdd) P w=80u l=300n
+MP12 (o1p pc1 vdd vdd) P w=80u l=300n
+RC11 (o1n pc1) resistor r=1.6k
+RC12 (o1p pc1) resistor r=1.6k
+// output stage
+XTB3 (o1p o1pm) mline len=60u
+XTB4 (o1n o1nm) mline len=60u
+MT2 (t2 nt 0 0) N w=260u*kb l=100n
+RG21 (o1pm g21) resistor r=2.8
+M21 (don g21 t2 0) N w=46u l=100n
+RG22 (o1nm g22) resistor r=2.8
+M22 (dop g22 t2 0) N w=46u l=100n
+MP21 (don pc vdd vdd) P w=250u*kb l=250n
+MP22 (dop pc vdd vdd) P w=250u*kb l=250n
+RC1 (don pc) resistor r=5k
+RC2 (dop pc) resistor r=5k
+XTO1 (dop outp) mline len=100u
+XTO2 (don outn) mline len=100u
+POUT (outp outn) port r=100 num=2
+// ================= VCO =================
+MP0 (pg pg vdd vdd) P w=6u l=100n
+RREF (pg 0) resistor r=rref
+RF (pg pgf) resistor r=3M
+XCF (pgf vdd) cmim_2t l=150u w=150u
+MP1 (tap pgf vdd vdd) P w=60u l=100n
+XLA (tap a) mline len=lal
+XLB (tap b) mline len=lal
+MX1 (a gx1 0 0) N w=12u l=100n ad=2.4p as=2.4p pd=24.4u ps=24.4u
+RGX1 (gx1 b) resistor r=8.3
+MX2 (b gx2 0 0) N w=12u l=100n ad=2.4p as=2.4p pd=24.4u ps=24.4u
+RGX2 (gx2 a) resistor r=8.3
+MV1 (vctrl va vctrl 0) N w=40u l=100n
+RV1 (va a) resistor r=11.5
+MV2 (vctrl vb vctrl 0) N w=40u l=100n
+RV2 (vb b) resistor r=11.5
+// ================= LO buffer =================
+XTV1 (a am) mline len=40u
+XTV2 (b bm) mline len=40u
+MBF1 (x1 gb1 0 0) N w=wbf l=100n ad=wbf*0.2u as=wbf*0.2u pd=2*wbf+0.4u ps=2*wbf+0.4u
+RGB1 (gb1 am) resistor r=100u/wbf
+MCF1 (lop gc1 x1 0) N w=wbf l=100n ad=wbf*0.2u as=wbf*0.2u pd=2*wbf+0.4u ps=2*wbf+0.4u
+RGC1 (gc1 vdd) resistor r=100u/wbf
+XLO1 (vdd lop) mline len=lol
+MBF2 (x2 gb2 0 0) N w=wbf l=100n ad=wbf*0.2u as=wbf*0.2u pd=2*wbf+0.4u ps=2*wbf+0.4u
+RGB2 (gb2 bm) resistor r=100u/wbf
+MCF2 (lon gc2 x2 0) N w=wbf l=100n ad=wbf*0.2u as=wbf*0.2u pd=2*wbf+0.4u ps=2*wbf+0.4u
+RGC2 (gc2 vdd) resistor r=100u/wbf
+XLO2 (vdd lon) mline len=lol
+RBD1 (lop vdd) resistor r=rbd/2
+RBD2 (lon vdd) resistor r=rbd/2
+ic a=0.8 b=0.6

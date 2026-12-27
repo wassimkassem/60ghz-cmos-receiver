@@ -1,0 +1,41 @@
+simulator lang=spectre
+global 0
+include "PDK_ROOT/refPDK/hspice/reference_models.inc"
+parameters vc=0.25 prf=-40 wbf=6.5u kb=1.28 rl=220 rq=270 rref=3.2k rbd=1.2k lpl=484.5n cpl=83.0p rpl=6405 lgl=235u lsh=240u lsl=81u ldl=304u lal=172u lol=410u
+subckt mline (a b)
+parameters len=100u
+CA (a 0) capacitor c=cpl*len/12
+L1 (a m1) inductor l=lpl*len/6
+R1 (m1 n1) resistor r=rpl*len/6
+C1 (n1 0) capacitor c=cpl*len/6
+L2 (n1 m2) inductor l=lpl*len/6
+R2 (m2 n2) resistor r=rpl*len/6
+C2 (n2 0) capacitor c=cpl*len/6
+L3 (n2 m3) inductor l=lpl*len/6
+R3 (m3 n3) resistor r=rpl*len/6
+C3 (n3 0) capacitor c=cpl*len/6
+L4 (n3 m4) inductor l=lpl*len/6
+R4 (m4 n4) resistor r=rpl*len/6
+C4 (n4 0) capacitor c=cpl*len/6
+L5 (n4 m5) inductor l=lpl*len/6
+R5 (m5 n5) resistor r=rpl*len/6
+C5 (n5 0) capacitor c=cpl*len/6
+L6 (n5 m6) inductor l=lpl*len/6
+R6 (m6 b) resistor r=rpl*len/6
+CB (b 0) capacitor c=cpl*len/12
+ends mline
+VDD (vdd 0) vsource dc=1.2
+parameters vcc=0.5
+VGV (gv 0) vsource dc=0.486 mag=1
+RVT (gv gva) resistor r=11.5
+MVT (vx gva vx 0) N w=40u l=100n
+VX (vx 0) vsource dc=vcc
+VGI (gi 0) vsource dc=0.486 mag=1
+MVI (vx gi vx 0) N w=40u l=100n
+VGC1 (c1t 0) vsource dc=0 mag=1
+XCT1 (c1t 0) cmim_2t l=17u w=17u
+VGC2 (c2t 0) vsource dc=0 mag=1
+XCT2 (c2t 0) cmim_2t l=150u w=150u
+save VGV:p VGI:p VGC1:p VGC2:p
+acv ac freq=60G param=vcc start=0 stop=1.2 step=0.05
+acf ac start=0.1G stop=100G dec=20

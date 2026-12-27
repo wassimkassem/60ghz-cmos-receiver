@@ -1,0 +1,49 @@
+simulator lang=spectre
+global 0
+include "PDK_ROOT/refPDK/hspice/reference_models.inc"
+parameters vc=0.25 prf=-40 wbf=6.5u kb=1.28 rl=220 rq=270 rref=3.2k rbd=1.2k lpl=484.5n cpl=83.0p rpl=6405 lgl=235u lsh=240u lsl=81u ldl=304u lal=172u lol=410u
+subckt mline (a b)
+parameters len=100u
+CA (a 0) capacitor c=cpl*len/12
+L1 (a m1) inductor l=lpl*len/6
+R1 (m1 n1) resistor r=rpl*len/6
+C1 (n1 0) capacitor c=cpl*len/6
+L2 (n1 m2) inductor l=lpl*len/6
+R2 (m2 n2) resistor r=rpl*len/6
+C2 (n2 0) capacitor c=cpl*len/6
+L3 (n2 m3) inductor l=lpl*len/6
+R3 (m3 n3) resistor r=rpl*len/6
+C3 (n3 0) capacitor c=cpl*len/6
+L4 (n3 m4) inductor l=lpl*len/6
+R4 (m4 n4) resistor r=rpl*len/6
+C4 (n4 0) capacitor c=cpl*len/6
+L5 (n4 m5) inductor l=lpl*len/6
+R5 (m5 n5) resistor r=rpl*len/6
+C5 (n5 0) capacitor c=cpl*len/6
+L6 (n5 m6) inductor l=lpl*len/6
+R6 (m6 b) resistor r=rpl*len/6
+CB (b 0) capacitor c=cpl*len/12
+ends mline
+VDD (vdd 0) vsource dc=1.2
+// ================= LNA =================
+PIN (in 0) port r=50 num=1 type=dc pacmag=1
+XLSH (in 0) mline len=lsh
+CIN (in c1) capacitor c=500f
+RCIN (c1 n1) resistor r=0.53
+MBL (nbl nbl 0 0) N w=2.4u l=100n
+RBBL (vdd nbl) resistor r=1.94k
+RB1 (nbl n1) resistor r=5k
+XLG (n1 g1) mline len=lgl
+RG1 (g1 gi1) resistor r=4.17
+M1 (d1 gi1 s1 0) N w=24u l=100n ad=4.8p as=4.8p pd=48.4u ps=48.4u
+XLS (s1 0) mline len=lsl
+RG2 (vdd gi2) resistor r=4.17
+M2 (lno gi2 d1 0) N w=24u l=100n ad=4.8p as=4.8p pd=48.4u ps=48.4u
+XLD (vdd lno) mline len=ldl
+RQ (vdd lno) resistor r=rq
+COUT (lno c2) capacitor c=100f
+RCOUT (c2 c2m) resistor r=2.65
+XTM (c2m rfg) mline len=60u
+POUT2 (rfg 0) port r=50 num=2
+spn sp ports=[PIN POUT2] start=40G stop=80G step=0.25G donoise=yes oprobe=POUT2 iprobe=PIN
+spk sp ports=[PIN POUT2] start=1G stop=110G step=0.5G
